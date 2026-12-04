@@ -154,6 +154,8 @@ ol.plan { padding-left: 22px; margin: 0; display: grid; gap: 8px; }
 /* Rules, consent, modal */
 .rules { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 0; }
 .rules li { display: grid; grid-template-columns: 64px 1fr; gap: 16px; align-items: baseline; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.breathe { margin: 20px 0 0; padding: 18px 20px; border: 2px solid var(--ink); font-size: 18px; line-height: 1.5; }
+.breathe b { display: block; font-family: var(--display); font-size: 28px; font-weight: 400; margin-bottom: 4px; }
 .rules .big { font-family: var(--display); font-size: 40px; line-height: 1; color: var(--red); }
 .rules b { display: block; font-size: 18px; }
 .consent { display: flex; gap: 10px; align-items: flex-start; padding: 16px 0; font-size: 14px; }
@@ -188,7 +190,7 @@ ol.plan { padding-left: 22px; margin: 0; display: grid; gap: 8px; }
   <!-- SCREEN 1: basics -->
   <main id="s-start">
     <h1>What are you <span class="hl">really good</span> at?</h1>
-    <p class="lead">25 real-life situations, about 8 minutes. You'll get your strengths, blind spots, values and the jobs that fit you, by email and as a PDF.</p>
+    <p class="lead">25 real-life situations, about 10 to 15 minutes. You'll get your strengths, blind spots, values and the jobs that fit you, by email and as a PDF.</p>
     <section>
       <div class="step">Before you start</div>
       <form id="story" novalidate></form>
@@ -203,6 +205,7 @@ ol.plan { padding-left: 22px; margin: 0; display: grid; gap: 8px; }
   <main id="s-rules" hidden>
     <div class="step">Read this first</div>
     <h2>How the assessment works</h2>
+    <div class="breathe"><b>First, take a deep breath.</b>Breathe in slowly… and out. This is not an exam. There are no right or wrong answers, only answers that are true to you.</div>
     <ul class="rules" id="rules"></ul>
     <div class="actions"><button class="btn" id="ready" type="button">I'm ready. Start →</button>
       <button class="link" id="rules-back" type="button">← Change my details</button></div>
@@ -563,11 +566,11 @@ const QUICK_START = QUESTIONS.findIndex(q => q.o.length === 2);
 function renderRules() {
   const nFour = QUICK_START, nTwo = QUESTIONS.length - QUICK_START;
   $("rules").innerHTML = [
-    [nFour, `situations · ${SECONDS.four} seconds each`, "Read the situation and pick what you would really do, not what sounds best."],
+    [nFour, `situations · ${SECONDS.four} seconds each`, "If it has happened to you before, pick what you actually did. If not, pick what you would really do, not what sounds best."],
     [nTwo, `quick-fire questions · ${SECONDS.two} seconds each`, "At the end, two choices each. We'll tell you before the clock changes."],
-    ["1st", "Your first instinct is your truest answer", "There are no right or wrong answers. Don't overthink."],
+    ["1st", "Your first instinct is your truest answer", "No answer is better than another. Don't overthink."],
     ["No", "phone calls, chats or other apps", "Find a quiet place and silence notifications. Don't switch apps or ask anyone."],
-    ["8", "minutes, in one sitting", "Finish in one go. When the clock runs out it turns red: answer straight away."]
+    [Math.ceil((nFour * SECONDS.four + nTwo * SECONDS.two) / 60), "minutes at most, in one sitting", "Finish in one go. When the clock runs out it turns red: answer straight away."]
   ].map(([big, b, t]) => `<li><span class="big">${big}</span><span><b>${b}</b>${t}</span></li>`).join("");
 }
 $("ready").addEventListener("click", () => { state.idx = 0; state.answers = []; state.quickSeen = false; state.screen = "quiz"; save(); show(); });
@@ -579,9 +582,9 @@ $("to-report").addEventListener("click", toReport);
 $("skip-more").addEventListener("click", toReport);
 
 /* ---------------- screen 2 ---------------- */
-// Soft timer: 20 s for situations, 10 s for quick fire. It nudges and never skips,
+// Soft timer: 40 s for situations, 10 s for quick fire. It nudges and never skips,
 // so slower readers (for example, reading English as a second language) are not penalised.
-const SECONDS = { four: 20, two: 10 };
+const SECONDS = { four: 40, two: 10 };
 let tick = null;
 function startTimer(sec) {
   clearInterval(tick);
