@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1LC Strength Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+/* Layout idea: a reel-cover poster. Big condensed uppercase headlines in black and
+   white, red for emphasis and action, one card at a time while answering. */
+:root {
+  --bg: #ffffff;
+  --card: #f6f5f3;
+  --ink: #141414;
+  --muted: #6a6764;
+  --line: #e4e1dd;
+  --red: #e2231a;
+  --on-red: #ffffff;
+  --display: "Anton", "Impact", "Arial Narrow", sans-serif;
+  --body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121212; --card: #1c1b1a; --ink: #f4f1ee; --muted: #a9a49f;
+    --line: #2e2c2a; --red: #ff4a3d; --on-red: #ffffff;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121212; --card: #1c1b1a; --ink: #f4f1ee; --muted: #a9a49f;
+  --line: #2e2c2a; --red: #ff4a3d; --on-red: #ffffff;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.5 var(--body); }
+.wrap { max-width: 760px; margin: 0 auto; padding: 0 20px 64px; }
+header.bar { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; border-bottom: 2px solid var(--ink); margin-bottom: 28px; }
+.brand { font-family: var(--display); font-size: 20px; letter-spacing: .02em; }
+.brand b { color: var(--red); font-weight: 400; }
+.tag { font-size: 13px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .08em; }
+h1, h2, h3 { font-family: var(--display); font-weight: 400; text-transform: uppercase; line-height: 1.02; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(44px, 10vw, 84px); }
+h2 { font-size: clamp(28px, 6vw, 40px); margin-bottom: 14px; }
+h3 { font-size: 22px; margin-bottom: 6px; }
+.hl { color: var(--red); }
+.red { color: var(--red); }
+.lead { font-size: 19px; max-width: 60ch; margin: 16px 0 0; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+section { margin-top: 40px; }
+.promise { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 24px; }
+.promise div { border-top: 4px solid var(--red); padding-top: 10px; font-weight: 600; }
+.promise span { display: block; font-weight: 400; color: var(--muted); font-size: 14px; }
+
+/* Your story form */
+.step { font-weight: 700; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--red); margin-bottom: 6px; }
+.field { display: grid; gap: 8px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.field > label, .field > .q { font-weight: 600; }
+.field .hint { font-size: 13px; color: var(--muted); font-weight: 400; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+input[type=text], input[type=number] { width: 100%; padding: 12px 14px; font: inherit; color: var(--ink); background: var(--card); border: 2px solid var(--line); border-radius: 10px; }
+input:focus { outline: none; border-color: var(--ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: inherit; font-size: 15px; padding: 9px 14px; border-radius: 999px; border: 2px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+.chip:hover { border-color: var(--ink); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+button:focus-visible, .chip:focus-visible, .opt:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+.btn { font: 600 17px var(--body); padding: 15px 26px; border-radius: 12px; border: 0; background: var(--red); color: var(--on-red); cursor: pointer; }
+.btn:hover { filter: brightness(1.06); }
+.btn.ghost { background: transparent; color: var(--ink); border: 2px solid var(--ink); }
+.actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 24px; }
+.err { color: var(--red); font-weight: 600; font-size: 14px; min-height: 1.4em; }
+.privacy { margin-top: 14px; font-size: 13px; color: var(--muted); }
+
+/* Quiz */
+.meta { display: flex; justify-content: space-between; font-weight: 700; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
+.meta .count { font-family: var(--display); font-size: 22px; letter-spacing: 0; }
+.progress { height: 8px; background: var(--line); border-radius: 99px; margin: 10px 0 30px; overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--red); transition: width .3s ease; }
+.scenario { font-size: clamp(22px, 4.4vw, 30px); font-weight: 700; line-height: 1.25; text-wrap: balance; margin: 0 0 24px; }
+.opts { display: grid; gap: 12px; }
+.opts.two { grid-template-columns: 1fr 1fr; }
+.opt { display: flex; gap: 14px; align-items: flex-start; text-align: left; font: inherit; font-size: 17px; padding: 16px 18px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; transition: transform .12s ease, border-color .12s ease; }
+.opt:hover { border-color: var(--ink); transform: translateY(-2px); }
+.opt .k { flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-family: var(--display); font-size: 17px; background: var(--ink); color: var(--bg); }
+.opt.picked { border-color: var(--red); background: var(--bg); }
+.opt.picked .k { background: var(--red); color: var(--on-red); }
+.two .opt { flex-direction: column; min-height: 130px; justify-content: space-between; font-weight: 600; font-size: 19px; }
+.quiz-nav { display: flex; justify-content: space-between; margin-top: 22px; }
+.link { font: inherit; background: none; border: 0; color: var(--muted); cursor: pointer; text-decoration: underline; padding: 6px 0; }
+.chapter-intro { font-family: var(--display); font-size: 15px; color: var(--muted); margin-bottom: 8px; }
+
+/* Result */
+.hero-res { background: var(--ink); color: var(--bg); border-radius: 18px; padding: 28px 24px; }
+.hero-res .step { color: var(--bg); opacity: .7; }
+.hero-res h1 { font-size: clamp(40px, 9vw, 72px); }
+.hero-res h1 .hl { color: var(--bg); text-decoration: underline; text-decoration-color: var(--red); text-decoration-thickness: 6px; text-underline-offset: 8px; }
+.hero-res p { margin: 12px 0 0; font-size: 18px; max-width: 58ch; }
+.bars { display: grid; gap: 10px; }
+.barrow { display: grid; grid-template-columns: 150px 1fr 40px; gap: 12px; align-items: center; }
+.barrow .nm { font-weight: 600; font-size: 15px; line-height: 1.2; }
+.barrow .nm span { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+.track { height: 16px; background: var(--line); border-radius: 99px; overflow: hidden; }
+.track i { display: block; height: 100%; background: var(--muted); border-radius: 99px; }
+.barrow.top .track i { background: var(--red); }
+.barrow .v { font-variant-numeric: tabular-nums; font-weight: 700; text-align: right; }
+.quad { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-width: 520px; position: relative; }
+.quad div { border: 2px solid var(--line); border-radius: 12px; padding: 14px; min-height: 110px; }
+.quad div b { font-family: var(--display); font-weight: 400; font-size: 22px; text-transform: uppercase; display: block; }
+.quad div span { font-size: 13px; color: var(--muted); }
+.quad div.me { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.quad div.me span { color: var(--bg); opacity: .75; }
+.quad div.second { border-color: var(--ink); }
+.axis { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; display: flex; justify-content: space-between; max-width: 520px; margin-top: 6px; }
+.values { display: grid; gap: 10px; }
+.value { display: flex; gap: 14px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.value b { font-family: var(--display); font-weight: 400; font-size: 24px; text-transform: uppercase; min-width: 140px; }
+.jobs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.job { padding: 14px 16px; border: 2px solid var(--line); border-radius: 12px; }
+.job b { display: block; }
+.job span { font-size: 13px; color: var(--muted); }
+.note { padding: 14px 16px; border-left: 5px solid var(--red); background: var(--card); border-radius: 0 12px 12px 0; margin-bottom: 10px; }
+ol.plan { padding-left: 22px; margin: 0; display: grid; gap: 8px; }
+.fine { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.toast { min-height: 1.4em; font-weight: 600; color: var(--red); }
+/* Timer */
+.timer { display: flex; align-items: center; gap: 12px; margin: -14px 0 22px; font-weight: 600; font-size: 14px; color: var(--muted); }
+.timer .clock { font-family: var(--display); font-size: 22px; color: var(--ink); min-width: 2.2em; font-variant-numeric: tabular-nums; }
+.timer .t-track { flex: 1; height: 4px; background: var(--line); border-radius: 99px; overflow: hidden; }
+.timer .t-track i { display: block; height: 100%; background: var(--ink); transition: width 1s linear; }
+.timer.out .clock, .timer.out .msg { color: var(--red); }
+.timer.out .t-track i { background: var(--red); }
+
+/* Strength + blind spot rows */
+.story-p { font-size: 18px; max-width: 62ch; margin: 0; }
+.srow { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 2px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 12px; }
+.srow > div { padding: 18px; }
+.srow .plus { border-top: 5px solid var(--ink); }
+.srow .minus { background: var(--card); border-top: 5px solid var(--red); }
+.srow .num { font-family: var(--display); font-size: 30px; line-height: 1; color: var(--ink); }
+.srow .lbl { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 10px 0 2px; }
+.srow .minus .lbl:first-child { margin-top: 0; color: var(--red); }
+.srow p { margin: 0; font-size: 15px; }
+.srow .ev { font-style: italic; color: var(--muted); }
+.style-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; max-width: 760px; }
+.style-notes div { padding: 14px 16px; background: var(--card); border-radius: 12px; font-size: 15px; }
+.style-notes b { display: block; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--red); margin-bottom: 4px; }
+.badge { display: inline-block; margin-top: 6px; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--ink); color: var(--bg); }
+/* Rules, consent, modal */
+.rules { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 0; }
+.rules li { display: grid; grid-template-columns: 64px 1fr; gap: 16px; align-items: baseline; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.rules .big { font-family: var(--display); font-size: 40px; line-height: 1; color: var(--red); }
+.rules b { display: block; font-size: 18px; }
+.consent { display: flex; gap: 10px; align-items: flex-start; padding: 16px 0; font-size: 14px; }
+.consent input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--ink); flex: none; }
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: center; padding: 20px; z-index: 10; }
+.modal .box { background: var(--bg); color: var(--ink); border-radius: 18px; padding: 28px 24px; max-width: 440px; width: 100%; border-top: 8px solid var(--red); }
+.modal .big { font-family: var(--display); font-size: 64px; line-height: 1; color: var(--red); }
+.modal p { font-size: 17px; }
+.mail { padding: 14px 16px; border: 2px solid var(--ink); border-radius: 12px; margin-top: 16px; font-weight: 600; }
+[hidden] { display: none !important; }
+
+@media (max-width: 560px) {
+  .promise, .jobs, .row2, .srow, .style-notes { grid-template-columns: 1fr; }
+  .opts.two { grid-template-columns: 1fr; }
+  .barrow { grid-template-columns: 110px 1fr 34px; }
+  .value { flex-direction: column; gap: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+.fade { animation: rise .28s ease both; }
+@keyframes rise { from { transform: translateY(8px); opacity: .4; } to { transform: none; opacity: 1; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="bar">
+    <div class="brand">1 LAKH <b>CAREERS</b></div>
+    <div class="tag">Strength Map</div>
+  </header>
+
+  <!-- SCREEN 1: basics -->
+  <main id="s-start">
+    <h1>What are you <span class="hl">really good</span> at?</h1>
+    <p class="lead">25 real-life situations, about 8 minutes. You'll get your strengths, blind spots, values and the jobs that fit you, by email and as a PDF.</p>
+    <section>
+      <div class="step">Before you start</div>
+      <form id="story" novalidate></form>
+      <label class="consent" for="consent"><input type="checkbox" id="consent">
+        <span>Send my report to this email. 1 Lakh Careers may keep my answers to improve this tool and to share relevant opportunities with me. I can ask for my data to be deleted at any time. If I am under 18, a parent knows I am taking this.</span></label>
+      <div class="err" id="story-err" role="alert"></div>
+      <div class="actions"><button class="btn" id="go" type="button">Next: how it works →</button></div>
+    </section>
+  </main>
+
+  <!-- SCREEN 1b: instructions -->
+  <main id="s-rules" hidden>
+    <div class="step">Read this first</div>
+    <h2>How the assessment works</h2>
+    <ul class="rules" id="rules"></ul>
+    <div class="actions"><button class="btn" id="ready" type="button">I'm ready. Start →</button>
+      <button class="link" id="rules-back" type="button">← Change my details</button></div>
+  </main>
+
+  <!-- SCREEN 2: situations -->
+  <main id="s-quiz" hidden>
+    <div class="meta"><span id="q-chapter"></span><span class="count" id="q-count"></span></div>
+    <div class="progress"><i id="q-bar"></i></div>
+    <div class="timer" id="timer" aria-live="off"><span class="clock"></span><span class="t-track"><i></i></span><span class="msg"></span></div>
+    <div id="q-box"></div>
+    <div class="quiz-nav">
+      <button class="link" id="back" type="button">← Back</button>
+      <span class="small muted">Tip: press 1–4 on your keyboard</span>
+    </div>
+  </main>
+
+  <div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="box">
+      <div class="big" id="modal-sec"></div>
+      <h2 id="modal-title">Quick-fire round</h2>
+      <p id="modal-text"></p>
+      <button class="btn" id="modal-go" type="button">Go →</button>
+    </div>
+  </div>
+
+  <!-- SCREEN 2b: background (after the questions) -->
+  <main id="s-more" hidden>
+    <div class="step">Almost done · no timer here</div>
+    <h2>One minute about your background</h2>
+    <p class="muted" style="margin-top:0">This shapes your job ideas and advice to your real life: schemes you qualify for, and work you have already tried or didn't enjoy.</p>
+    <form id="more" novalidate></form>
+    <div class="actions"><button class="btn" id="to-report" type="button">See my report →</button>
+      <button class="link" id="skip-more" type="button">Skip</button></div>
+  </main>
+
+  <!-- SCREEN 3: report -->
+  <main id="s-result" hidden></main>
+
+  <p class="fine">
+    All questions and labels are original to 1 Lakh Careers. The scoring draws on long-published academic ideas:
+    six areas of work interest, five broad personality traits, and four interpersonal styles built from assertiveness
+    and responsiveness. It is not affiliated with, or a version of, any commercial test. Results are for
+    self-discovery and career guidance only, and must not be used to hire or reject anyone.
+  </p>
+</div>
+
+<script>
+/* =====================================================================
+   HOW TO EDIT THIS TOOL
+   - PROFILE: the "Your story" questions. Add or remove items freely.
+   - QUESTIONS: each situation has a chapter, the text, and options.
+     Each option's `s` adds points to dimensions (keys listed in DIMS).
+   - CAREERS, STYLE_INFO, VALUE_INFO, TRAIT_INFO, INTEREST_INFO: the words
+     shown in the report. Change them without touching the scoring.
+   ===================================================================== */
+
+// EMAIL: paste your Google Apps Script web-app URL here (see SETUP.md). Empty = email off.
+const CONFIG = { EMAIL_ENDPOINT: "" };
+
+// Work families: used in "Your story" and to tag every job suggestion.
+const FAMILIES = {
+  sales: "Sales / marketing", teach: "Teaching / training", ngo: "NGO / social work", business: "Running a business",
+  office: "Office / admin / accounts", tech: "Tech / IT", field: "Field / technical work", design: "Design / content / media",
+  health: "Healthcare", research: "Research / lab"
+};
+
+const PROFILE = [
+  // step "basic" = first page (keep it short). step "more" = after the questions.
+  { id: "name", label: "Your first name", type: "text", required: true, step: "basic" },
+  { id: "email", label: "Your email", hint: "Your report will be sent here", type: "email", required: true, step: "basic" },
+  { id: "state", label: "State", type: "chips", step: "basic", options: ["Tamil Nadu", "Kerala", "Karnataka", "Andhra Pradesh", "Telangana", "Puducherry", "Other"] },
+  { id: "edu", label: "Your education now", type: "chips", required: true, step: "basic",
+    options: ["In school", "Diploma / ITI", "Studying UG", "Finished UG", "Studying or finished PG"] },
+  { id: "now", label: "Right now you are", type: "chips", step: "basic", options: ["Studying", "Looking for a job", "Working", "Taking a break"] },
+  { id: "age", label: "Age", type: "number" },
+  { id: "gender", label: "Gender", type: "chips", options: ["Woman", "Man", "Other", "Prefer not to say"] },
+  { id: "town", label: "Where did you grow up?", type: "chips", options: ["Village", "Small town", "City"] },
+  { id: "school", label: "What kind of school did you study in?", type: "chips",
+    options: ["Government", "Government-aided", "Low-fee private", "Private (State Board)", "Private (CBSE/ICSE)", "International"] },
+  { id: "fee", label: "Your school fee per year (roughly)", type: "chips",
+    options: ["Free", "Under ₹10,000", "₹10,000–25,000", "₹25,000–50,000", "₹50,000–1 lakh", "Above ₹1 lakh"] },
+  { id: "medium", label: "Medium of instruction at school", type: "chips", options: ["Mother tongue", "English", "Both"] },
+  { id: "stream", label: "Class 11–12 group", type: "chips",
+    options: ["Science with Maths", "Science with Biology", "Commerce", "Arts / Humanities", "Vocational", "Did diploma / ITI instead"] },
+  { id: "degree", label: "Your degree or course", hint: "For example B.Com, B.E. ECE, B.Sc Chemistry", type: "text" },
+  { id: "college", label: "College type", type: "chips", options: ["Government", "Government-aided", "Private / Self-financing", "Not in college"] },
+  { id: "firstgen", label: "Are you the first in your family to go to college?", type: "chips", options: ["Yes", "No"] },
+  { id: "income", label: "Family income per year", type: "chips",
+    options: ["Under ₹1 lakh", "₹1–3 lakh", "₹3–6 lakh", "₹6–10 lakh", "Above ₹10 lakh", "Prefer not to say"] },
+  { id: "parent", label: "What do your parents do?", hint: "Optional", type: "text" },
+  { id: "done", label: "Work you have already done", hint: "Pick all: jobs, internships, family business, volunteering", type: "multi", options: Object.values(FAMILIES) },
+  { id: "disliked", label: "Work you tried and did NOT enjoy", hint: "Pick all. We won't suggest these", type: "multi", options: Object.values(FAMILIES) }
+];
+
+// Dimension keys. Interests: R I A S E C. Traits: cur dis soc war calm.
+// Styles: thinker doer connector spark. Values: stability money learning service freedom creativity recognition balance.
+const DIMS = {
+  interest: ["R", "I", "A", "S", "E", "C"],
+  trait: ["cur", "dis", "soc", "war", "calm"],
+  style: ["thinker", "doer", "connector", "spark"],
+  value: ["stability", "money", "learning", "service", "freedom", "creativity", "recognition", "balance"]
+};
+
+const QUESTIONS = [
+  // Chapter 1
+  { ch: "Campus life", t: "Your college fest is 10 days away and the team is short of people. Which job do you grab?", o: [
+    { t: "Handle the money: budget, sponsor receipts, every rupee tracked", s: { C: 2, dis: 1, thinker: 1 } },
+    { t: "Go shop to shop and convince sponsors to pay", s: { E: 2, soc: 1, doer: 1 } },
+    { t: "Design the posters and the stage look", s: { A: 2, cur: 1, spark: 1 } },
+    { t: "Look after guests and volunteers so no one feels lost", s: { S: 2, war: 1, connector: 1 } } ] },
+  { ch: "Campus life", t: "The projector dies 5 minutes before your seminar. What do you do?", o: [
+    { t: "Check the cables and fix it yourself", s: { R: 2, calm: 1, doer: 1 } },
+    { t: "Stay cool, grab the marker and present on the whiteboard", s: { calm: 2, soc: 1, spark: 1 } },
+    { t: "Ask a friend who knows tech and keep the class talking meanwhile", s: { war: 1, S: 1, connector: 1 } },
+    { t: "Search the error on your phone to find the real cause", s: { I: 2, thinker: 1 } } ] },
+  { ch: "Campus life", t: "A close friend is failing a subject and is scared to tell their parents. You…", o: [
+    { t: "Sit with them, listen first, then plan together what to say", s: { S: 2, war: 2, connector: 1 } },
+    { t: "Make them a 30-day study timetable", s: { C: 2, dis: 1, thinker: 1 } },
+    { t: "Teach them the hardest chapters yourself", s: { S: 1, I: 1, cur: 1 } },
+    { t: "Tell them straight: \"Tell your parents today. I'll come with you.\"", s: { E: 1, soc: 1, calm: 1, doer: 1 } } ] },
+  { ch: "Campus life", t: "Free period, no teacher. Where are you?", o: [
+    { t: "Running a debate or a game for the whole class", s: { E: 1, soc: 2, spark: 1 } },
+    { t: "Watching a video on how something works: space, AI, the human body", s: { I: 2, cur: 2 } },
+    { t: "Sketching, writing or editing a reel", s: { A: 2, cur: 1 } },
+    { t: "Finishing assignments so the evening is free", s: { dis: 2, C: 1, balance: 1 } } ] },
+
+  // Chapter 2
+  { ch: "Weekend and you", t: "A free Sunday and ₹500 in your pocket. What happens?", o: [
+    { t: "Buy parts and build or repair something", s: { R: 2, cur: 1 } },
+    { t: "Plan a trip and get the whole gang to come", s: { soc: 2, E: 1, spark: 1 } },
+    { t: "Save it. You have a goal you are saving for", s: { dis: 1, stability: 2 } },
+    { t: "Spend it on a course or a book to learn a new skill", s: { learning: 2, I: 1, cur: 1 } } ] },
+  { ch: "Weekend and you", t: "Your cousin asks you to help run their small shop for a week. You end up…", o: [
+    { t: "Talking to every customer and pushing sales up", s: { E: 2, soc: 1, doer: 1, money: 1 } },
+    { t: "Fixing the stock register and the billing", s: { C: 2, thinker: 1 } },
+    { t: "Redoing the display and starting an Instagram page", s: { A: 2, spark: 1, creativity: 1 } },
+    { t: "Noticing what customers ask for that the shop doesn't sell", s: { I: 1, E: 1, cur: 1, thinker: 1 } } ] },
+  { ch: "Weekend and you", t: "You're at a wedding where you know almost nobody.", o: [
+    { t: "In 30 minutes you know half the hall", s: { soc: 2, spark: 1 } },
+    { t: "You find the one person sitting alone and talk to them", s: { war: 2, connector: 1 } },
+    { t: "You help the family with chairs, food and arrangements", s: { R: 1, S: 1, doer: 1 } },
+    { t: "You stay with your people and quietly watch everyone", s: { I: 1, calm: 1, thinker: 1 } } ] },
+
+  // Chapter 3
+  { ch: "Pressure moments", t: "Exam tomorrow and you've covered only half the portion.", o: [
+    { t: "Make an hour-by-hour plan and stick to it", s: { dis: 2, C: 1 } },
+    { t: "Find the few topics that bring most of the marks", s: { I: 1, E: 1, doer: 1 } },
+    { t: "Call friends for a group study night", s: { soc: 1, S: 1, connector: 1 } },
+    { t: "Stay calm, sleep well, trust what you know", s: { calm: 2, balance: 1 } } ] },
+  { ch: "Pressure moments", t: "In your team project, one member is doing nothing.", o: [
+    { t: "Talk to them privately and find out what's going on", s: { war: 2, S: 1, connector: 1 } },
+    { t: "Reassign the work and set a clear deadline", s: { E: 2, doer: 2 } },
+    { t: "Do their part yourself so it's done right", s: { dis: 1, C: 1, thinker: 1 } },
+    { t: "Raise it openly in the group so everyone is clear", s: { soc: 1, E: 1, spark: 1 } } ] },
+  { ch: "Pressure moments", t: "Your manager says your work was poor, in front of everyone.", o: [
+    { t: "Stay calm, note it, and fix it by tomorrow", s: { calm: 2, dis: 1 } },
+    { t: "Ask for 10 minutes later to understand exactly what to change", s: { I: 1, calm: 1, thinker: 1 } },
+    { t: "Feel it all day, then use it as fuel to prove them wrong", s: { recognition: 1, doer: 1 } },
+    { t: "Speak up right there and explain your side", s: { E: 1, soc: 1, doer: 1 } } ] },
+  { ch: "Pressure moments", t: "You've just been rejected in your fifth interview.", o: [
+    { t: "Make a list of every interview and what went wrong", s: { C: 1, dis: 1, thinker: 1 } },
+    { t: "Call a senior and ask for a mock interview", s: { S: 1, connector: 1, learning: 1 } },
+    { t: "Shrug it off and apply to 10 more today", s: { calm: 1, E: 1, doer: 1 } },
+    { t: "Take a day off, then start fresh", s: { balance: 2, calm: 1 } } ] },
+
+  // Chapter 4
+  { ch: "Work and money", t: "Two offers land on the same day. Which one do you take?", o: [
+    { t: "Government job, ₹25,000 a month, safe for life", s: { stability: 2 } },
+    { t: "Startup, ₹40,000 a month, risky but you'll learn fast", s: { learning: 1, money: 1 } },
+    { t: "Whichever is closer to my family", s: { balance: 2 } },
+    { t: "Neither. I'd rather start something of my own", s: { freedom: 2, E: 1 } } ] },
+  { ch: "Work and money", t: "At 30, what would make you proudest?", o: [
+    { t: "Building a house for my parents", s: { money: 1, stability: 1 } },
+    { t: "Being known as one of the best in my field", s: { recognition: 2 } },
+    { t: "Changing lives in my community", s: { service: 2 } },
+    { t: "Making something new that people use every day", s: { creativity: 2 } } ] },
+  { ch: "Work and money", t: "Your dream workday ends…", o: [
+    { t: "At 5 pm sharp. Evenings are for family and fun", s: { balance: 2 } },
+    { t: "Whenever I decide. I set my own hours", s: { freedom: 2 } },
+    { t: "Late, if the work is exciting", s: { learning: 1, cur: 1 } },
+    { t: "Doesn't matter, as long as the pay is great", s: { money: 2 } } ] },
+  { ch: "Work and money", t: "Scrolling job posts. Which one do you click first?", o: [
+    { t: "Work outdoors: field sites, machines, real things", s: { R: 2 } },
+    { t: "Dig into data and find answers no one has found", s: { I: 2 } },
+    { t: "Teach, guide and care for people", s: { S: 2 } },
+    { t: "Hit targets, lead a team, grow fast", s: { E: 2 } } ] },
+  { ch: "Work and money", t: "And from this set?", o: [
+    { t: "Design, write, film, create", s: { A: 2 } },
+    { t: "Keep accounts, records and systems perfect", s: { C: 2 } },
+    { t: "Build and test products in a lab or workshop", s: { R: 2 } },
+    { t: "Start and run your own project", s: { E: 1, freedom: 1 } } ] },
+
+  // Chapter 5
+  { ch: "Future you", t: "You're 35 and the newspaper writes about you. Which headline?", o: [
+    { t: "\"The engineer who built a cheaper water filter\"", s: { R: 1, I: 1, creativity: 1 } },
+    { t: "\"The teacher who changed a village school\"", s: { S: 2, service: 1 } },
+    { t: "\"The founder who employs 100 local youth\"", s: { E: 2, freedom: 1 } },
+    { t: "\"The creator with a million fans\"", s: { A: 2, recognition: 1 } } ] },
+  { ch: "Future you", t: "A younger student asks you for career advice. You naturally…", o: [
+    { t: "Share your own story, mistakes and all", s: { war: 1, S: 1, spark: 1 } },
+    { t: "Give them a step-by-step plan", s: { C: 1, dis: 1, doer: 1 } },
+    { t: "Ask questions until they find the answer themselves", s: { I: 1, S: 1, connector: 1 } },
+    { t: "Connect them to someone who can really help", s: { E: 1, soc: 1, connector: 1 } } ] },
+
+  // Chapter 6: quick fire (two options) — keep it last: the timer drops to 10 s here
+  { ch: "Quick fire", t: "Which is more you?", o: [
+    { t: "Plan everything", s: { dis: 2 } },
+    { t: "Go with the flow", s: { cur: 1, freedom: 1 } } ] },
+  { ch: "Quick fire", t: "When you have a problem, you…", o: [
+    { t: "Talk it out", s: { soc: 2, spark: 1 } },
+    { t: "Think it out", s: { thinker: 2 } } ] },
+  { ch: "Quick fire", t: "In an argument, what matters more?", o: [
+    { t: "Being right", s: { thinker: 1, doer: 1 } },
+    { t: "Being kind", s: { war: 2, connector: 1 } } ] },
+  { ch: "Quick fire", t: "In a group, you'd rather…", o: [
+    { t: "Lead it", s: { E: 1, doer: 2 } },
+    { t: "Back the leader", s: { connector: 2, S: 1 } } ] },
+  { ch: "Quick fire", t: "Your phone gets a big update. You…", o: [
+    { t: "Try every new feature today", s: { cur: 2 } },
+    { t: "Keep using it the way you always did", s: { C: 1, stability: 1 } } ] },
+  { ch: "Quick fire", t: "Which reward feels better?", o: [
+    { t: "A ₹10,000 bonus, quietly", s: { money: 2 } },
+    { t: "Your boss praising you in front of everyone", s: { recognition: 2 } } ] },
+  { ch: "Quick fire", t: "Deadline in one hour. You are…", o: [
+    { t: "Steady and focused", s: { calm: 2 } },
+    { t: "Fired up and fast", s: { doer: 1, spark: 1 } } ] }
+];
+
+const INTEREST_INFO = {
+  R: { name: "Maker", desc: "Hands-on, machines, tools, real things", verb: "work with your hands and real things" },
+  I: { name: "Explorer", desc: "Finding out why, research, data", verb: "figure out why things work" },
+  A: { name: "Creator", desc: "Design, writing, art, new ideas", verb: "create something of your own" },
+  S: { name: "Helper", desc: "Teaching, caring, guiding people", verb: "help people learn and grow" },
+  E: { name: "Leader", desc: "Leading, persuading, starting things", verb: "lead people toward a goal" },
+  C: { name: "Organiser", desc: "Systems, numbers, order, detail", verb: "bring order to messy things" }
+};
+// For each trait: the strength, its blind spot, how others may see it, and what to watch.
+const TRAIT_INFO = {
+  cur: { name: "Curiosity", phrase: "new ideas",
+    strength: "You learn fast and love new ideas. You'll grow quickly in any job that keeps changing.",
+    blind: "New ideas can pull you away from boring but important work. You may start many things and finish fewer.",
+    seen: "Scattered, always onto the next thing.",
+    care: "Before you start something new, finish or drop one old thing." },
+  dis: { name: "Discipline", phrase: "finishing what you start",
+    strength: "You finish what you start. People can hand you a deadline and forget about it.",
+    blind: "You can get rigid when plans change, and you may overwork to keep everything perfect.",
+    seen: "Strict, hard to relax with.",
+    care: "Keep part of every plan flexible, and rest without guilt." },
+  soc: { name: "Social energy", phrase: "being around people",
+    strength: "People give you energy. You can walk into a room and get things moving.",
+    blind: "You may talk more than you listen, fill every silence, or decide in the room before you have the facts.",
+    seen: "Dominating the conversation, or promising more than you can deliver.",
+    care: "In meetings, let others speak first. Write down every promise you make." },
+  war: { name: "Warmth", phrase: "caring for people",
+    strength: "People trust you and open up to you. That is rare and valuable at work.",
+    blind: "You may say yes too often and avoid hard conversations to keep people happy.",
+    seen: "Too soft, easy to push around.",
+    care: "Practise one honest \"no\" every week. Kind and clear can go together." },
+  calm: { name: "Calm", phrase: "staying steady under pressure",
+    strength: "You stay steady when things go wrong. Teams lean on people like you in a crisis.",
+    blind: "Because you look relaxed, others may think you don't care, and you may miss when something is truly urgent.",
+    seen: "Too relaxed, not serious enough.",
+    care: "Say out loud when something matters to you, and double-check deadlines." }
+};
+// Each job is [title, work family key]. Order matters: the first ones are shown first.
+const STYLE_INFO = {
+  thinker: { name: "Thinker", tag: "Quiet, careful, gets it right", desc: "You think before you act and like facts over feelings. You notice what others miss.",
+    seen: "Cold or slow to decide.", care: "Decide when you have most of the facts, not all of them. Share your thinking out loud.",
+    jobs: [["Data analyst", "tech"], ["Research assistant", "research"], ["Software tester / QA", "tech"], ["Accounts and audit", "office"]] },
+  doer: { name: "Doer", tag: "Direct, fast, gets it done", desc: "You take charge, decide quickly and care about results. Give you a goal and you will move people toward it.",
+    seen: "Bossy or impatient, pushing people too hard.", care: "Ask \"What do you think?\" before you decide. Slow down for the people who need it.",
+    jobs: [["Founder of your own venture", "business"], ["Programme or project lead", "ngo"], ["Operations manager", "office"], ["Field coordinator", "field"]] },
+  connector: { name: "Connector", tag: "Warm, patient, a people person", desc: "You listen, support and keep the team together. People feel safe with you.",
+    seen: "Too agreeable, slow to take a stand.", care: "Your view matters. Say it early, even when it may upset someone.",
+    jobs: [["Counsellor", "teach"], ["Teacher", "teach"], ["HR executive", "office"], ["Nurse or healthcare worker", "health"]] },
+  spark: { name: "Spark", tag: "Lively, persuasive, full of ideas", desc: "You bring energy and get people excited. You think out loud and inspire others.",
+    seen: "All talk, light on detail and follow-up.", care: "Follow every big conversation with a written next step.",
+    jobs: [["Trainer or speaker", "teach"], ["Content creator", "design"], ["Anchor / event host", "design"], ["Marketing", "sales"]] }
+};
+const VALUE_INFO = {
+  stability: { name: "Security", line: "I want a steady, safe income so my family and I can breathe easy." },
+  money: { name: "Money", line: "I want to earn well and make my family comfortable." },
+  learning: { name: "Growth", line: "I want to keep learning and becoming better every year." },
+  service: { name: "Purpose", line: "I want my work to make life better for other people." },
+  freedom: { name: "Freedom", line: "I want to decide how, when and where I work." },
+  creativity: { name: "Creating", line: "I want to make new things, not just repeat the old ones." },
+  recognition: { name: "Respect", line: "I want people to see and value what I do." },
+  balance: { name: "Happiness", line: "I want time for family, friends and a happy life outside work." }
+};
+const CAREERS = {
+  R: [["Electrician or EV technician (ITI)", "field"], ["Service engineer (auto, mechanical)", "field"], ["Civil site engineer", "field"], ["Lab technician", "research"], ["Agriculture field officer", "field"], ["Drone or CNC operator", "field"]],
+  I: [["Data analyst", "tech"], ["Biotech or chemistry lab scientist", "research"], ["Quality control analyst", "research"], ["Research assistant", "research"], ["Pharmacist", "health"], ["Software tester", "tech"]],
+  A: [["Graphic designer", "design"], ["Video editor / content creator", "design"], ["UI/UX designer", "design"], ["Copywriter (Tamil or English)", "design"], ["Interior designer", "design"], ["Fashion designer", "design"]],
+  S: [["School teacher", "teach"], ["Career or school counsellor", "teach"], ["NGO programme associate", "ngo"], ["Nurse or allied health", "health"], ["HR executive", "office"], ["Trainer / facilitator", "teach"]],
+  E: [["Start your own venture", "business"], ["Programme or project lead", "ngo"], ["Team lead / supervisor", "office"], ["Event manager", "business"], ["Business development", "sales"], ["Sales executive", "sales"]],
+  C: [["Accountant (Tally, GST)", "office"], ["Bank clerk (IBPS)", "office"], ["Government office jobs (TNPSC Group 4)", "office"], ["Logistics coordinator", "office"], ["MIS executive", "tech"], ["Audit assistant (CA/CMA path)", "office"]]
+};
+const PLAN = {
+  R: ["Pick one hands-on skill (EV, solar, CNC, electrical) and find a free or paid short course near you.", "Visit one workshop, site or lab this month and ask to watch for a day."],
+  I: ["Learn Excel properly this month, then try one free data course.", "Pick one question you're curious about and write a one-page answer using real data."],
+  A: ["Make 5 pieces of work (posters, reels, writing) and put them in one free online portfolio.", "Learn Canva or Figma basics and redo one real brand's post better."],
+  S: ["Volunteer 2 hours a week: teach, tutor or help at an NGO.", "Talk to a teacher, counsellor or HR person about their real day."],
+  E: ["Sell something small this month, even second-hand books, and track what works.", "Lead one event or group activity from start to finish."],
+  C: ["Learn Tally or advanced Excel and get the certificate.", "Organise one real thing: your family's monthly budget or a club's records."]
+};
+
+/* ---------------- state ---------------- */
+let state = { screen: "start", profile: {}, answers: [], idx: 0 };
+const LS = "1lc-strength-finder-v1";
+function save() { try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) {} }
+function load() { try { const v = JSON.parse(localStorage.getItem(LS)); if (v && v.profile) return v; } catch (e) {} return null; }
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/* ---------------- screen 1 ---------------- */
+function renderFields(formId, step) {
+  $(formId).innerHTML = PROFILE.filter(f => (f.step || "more") === step).map(f => {
+    const val = state.profile[f.id] ?? (f.type === "multi" ? [] : "");
+    const label = `${esc(f.label)}${f.required ? ' <span class="red">*</span>' : ""}${f.hint ? ` <span class="hint">${esc(f.hint)}</span>` : ""}`;
+    if (f.type === "chips" || f.type === "multi") {
+      return `<div class="field" role="group" aria-labelledby="lbl-${f.id}"><div class="q" id="lbl-${f.id}">${label}</div><div class="chips">` +
+        f.options.map((o, i) => `<button type="button" class="chip" id="${f.id}-${i}" data-f="${f.id}" data-v="${esc(o)}" aria-pressed="${f.type === "multi" ? val.includes(o) : val === o}">${esc(o)}</button>`).join("") +
+        `</div></div>`;
+    }
+    return `<div class="field"><label for="f-${f.id}">${label}</label><input id="f-${f.id}" data-f="${f.id}" type="${f.type}" value="${esc(val)}" ${f.type === "number" ? 'min="10" max="60" inputmode="numeric"' : ""}${f.type === "email" ? ' autocomplete="email" inputmode="email"' : ""}></div>`;
+  }).join("");
+}
+function onChip(e) {
+  const b = e.target.closest(".chip"); if (!b) return;
+  const f = b.dataset.f, v = b.dataset.v;
+  if (PROFILE.find(x => x.id === f).type === "multi") {
+    const cur = state.profile[f] || [];
+    state.profile[f] = cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v];
+    b.setAttribute("aria-pressed", state.profile[f].includes(v));
+  } else {
+    state.profile[f] = state.profile[f] === v ? "" : v;
+    b.parentElement.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", c.dataset.v === state.profile[f]));
+  }
+  save();
+}
+function onInput(e) { if (e.target.dataset.f) { state.profile[e.target.dataset.f] = e.target.value.trim(); save(); } }
+["story", "more"].forEach(id => { $(id).addEventListener("click", onChip); $(id).addEventListener("input", onInput); });
+
+$("go").addEventListener("click", () => {
+  const missing = PROFILE.filter(f => f.step === "basic" && f.required && !state.profile[f.id]).map(f => f.label.toLowerCase());
+  let msg = missing.length ? "Please fill: " + missing.join(", ") + "." : "";
+  if (!msg && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(state.profile.email)) msg = "Please check your email address. Your report will be sent there.";
+  if (!msg && !$("consent").checked) msg = "Please tick the box so we can send your report.";
+  $("story-err").textContent = msg;
+  if (msg) return;
+  state.consent = true; state.screen = "rules"; save(); show();
+});
+
+/* ---------------- instructions ---------------- */
+const QUICK_START = QUESTIONS.findIndex(q => q.o.length === 2);
+function renderRules() {
+  const nFour = QUICK_START, nTwo = QUESTIONS.length - QUICK_START;
+  $("rules").innerHTML = [
+    [nFour, `situations · ${SECONDS.four} seconds each`, "Read the situation and pick what you would really do, not what sounds best."],
+    [nTwo, `quick-fire questions · ${SECONDS.two} seconds each`, "At the end, two choices each. We'll tell you before the clock changes."],
+    ["1st", "Your first instinct is your truest answer", "There are no right or wrong answers. Don't overthink."],
+    ["No", "phone calls, chats or other apps", "Find a quiet place and silence notifications. Don't switch apps or ask anyone."],
+    ["8", "minutes, in one sitting", "Finish in one go. When the clock runs out it turns red: answer straight away."]
+  ].map(([big, b, t]) => `<li><span class="big">${big}</span><span><b>${b}</b>${t}</span></li>`).join("");
+}
+$("ready").addEventListener("click", () => { state.idx = 0; state.answers = []; state.quickSeen = false; state.screen = "quiz"; save(); show(); });
+$("rules-back").addEventListener("click", () => { state.screen = "start"; save(); show(); });
+
+/* ---------------- background after the questions ---------------- */
+function toReport() { state.screen = "result"; save(); show(); }
+$("to-report").addEventListener("click", toReport);
+$("skip-more").addEventListener("click", toReport);
+
+/* ---------------- screen 2 ---------------- */
+// Soft timer: 20 s for situations, 10 s for quick fire. It nudges and never skips,
+// so slower readers (for example, reading English as a second language) are not penalised.
+const SECONDS = { four: 20, two: 10 };
+let tick = null;
+function startTimer(sec) {
+  clearInterval(tick);
+  let left = sec;
+  const el = $("timer");
+  const draw = () => {
+    el.classList.toggle("out", left <= 0);
+    el.querySelector(".clock").textContent = Math.max(left, 0) + "s";
+    el.querySelector(".t-track i").style.width = (Math.max(left, 0) / sec * 100) + "%";
+    el.querySelector(".msg").textContent = left > 0 ? "Go with your first instinct" : "Time's up. Pick what feels right, now.";
+  };
+  draw();
+  tick = setInterval(() => { left--; draw(); if (left <= 0) clearInterval(tick); }, 1000);
+}
+function renderQuestion() {
+  const q = QUESTIONS[state.idx], n = QUESTIONS.length;
+  $("q-chapter").textContent = q.ch;
+  $("q-count").textContent = String(state.idx + 1).padStart(2, "0") + " / " + n;
+  $("q-bar").style.width = (state.idx / n * 100) + "%";
+  const picked = state.answers[state.idx];
+  const two = q.o.length === 2;
+  $("q-box").innerHTML = `<div class="fade"><p class="scenario">${esc(q.t)}</p><div class="opts ${two ? "two" : ""}">` +
+    q.o.map((o, i) => `<button type="button" class="opt ${picked === i ? "picked" : ""}" id="opt-${i}" data-i="${i}"><span class="k">${"ABCD"[i]}</span><span>${esc(o.t)}</span></button>`).join("") +
+    `</div></div>`;
+  if (state.idx === QUICK_START && !state.quickSeen) { clearInterval(tick); showQuickModal(); return; }
+  startTimer(two ? SECONDS.two : SECONDS.four);
+}
+function showQuickModal() {
+  $("modal-sec").textContent = SECONDS.two + "s";
+  $("modal-text").textContent = `The clock changes now. The last ${QUESTIONS.length - QUICK_START} questions have only two choices and ${SECONDS.two} seconds each. Pick fast.`;
+  $("modal").hidden = false;
+  $("modal-go").focus();
+}
+$("modal-go").addEventListener("click", () => {
+  $("modal").hidden = true; state.quickSeen = true; save();
+  startTimer(SECONDS.two);
+});
+function answer(i) {
+  state.answers[state.idx] = i;
+  document.querySelectorAll(".opt").forEach(b => b.classList.toggle("picked", +b.dataset.i === i));
+  setTimeout(() => {
+    if (state.idx < QUESTIONS.length - 1) { state.idx++; save(); renderQuestion(); }
+    else { state.screen = "more"; save(); show(); }
+  }, 220);
+}
+$("q-box").addEventListener("click", e => { const b = e.target.closest(".opt"); if (b) answer(+b.dataset.i); });
+$("back").addEventListener("click", () => {
+  if (state.idx > 0) { state.idx--; save(); renderQuestion(); }
+  else { state.screen = "rules"; save(); show(); }
+});
+document.addEventListener("keydown", e => {
+  if (state.screen !== "quiz" || e.target.tagName === "INPUT" || !$("modal").hidden) return;
+  const k = e.key.toLowerCase(), map = { "1": 0, "2": 1, "3": 2, "4": 3, a: 0, b: 1, c: 2, d: 3 };
+  if (k in map && map[k] < QUESTIONS[state.idx].o.length) answer(map[k]);
+});
+
+/* ---------------- scoring ---------------- */
+function score(answers) {
+  const raw = {}, max = {};
+  Object.values(DIMS).flat().forEach(d => { raw[d] = 0; max[d] = 0; });
+  QUESTIONS.forEach((q, qi) => {
+    Object.values(DIMS).flat().forEach(d => { max[d] += Math.max(0, ...q.o.map(o => o.s[d] || 0)); });
+    const a = answers[qi];
+    if (a != null) Object.entries(q.o[a].s).forEach(([d, v]) => { raw[d] += v; });
+  });
+  const pct = {};
+  Object.keys(raw).forEach(d => { pct[d] = max[d] ? Math.round(raw[d] / max[d] * 100) : 0; });
+  const rank = group => DIMS[group].slice().sort((a, b) => pct[b] - pct[a]);
+  return { pct, interests: rank("interest"), traits: rank("trait"), styles: rank("style"), values: rank("value") };
+}
+
+/* ---------------- background notes ---------------- */
+function backgroundNotes(p) {
+  const notes = [];
+  const tn = p.state === "Tamil Nadu";
+  const govt = p.school === "Government" || p.school === "Government-aided";
+  if (tn && govt) {
+    const scheme = p.gender === "Woman" ? "Pudhumai Penn" : p.gender === "Man" ? "Tamil Pudhalvan" : "Pudhumai Penn (girls) or Tamil Pudhalvan (boys)";
+    notes.push(`You studied in a Tamil Nadu government school. Check ${scheme}: ₹1,000 a month while you study in college. If you're still in school, ask about the 7.5% seats for government-school students in medical and professional courses.`);
+  }
+  if (p.firstgen === "Yes") notes.push(`You're the first in your family to go to college. That took grit, and employers value it, so say it in interviews.${tn ? " In Tamil Nadu, ask your college about the first-graduate fee concession for professional courses." : ""}`);
+  if (["Under ₹1 lakh", "₹1–3 lakh"].includes(p.income) || p.fee === "Free" || p.fee === "Under ₹10,000")
+    notes.push(`Money shouldn't stop your learning. NPTEL and SWAYAM courses are free and give certificates${tn ? ", and Naan Mudhalvan offers free skill courses for Tamil Nadu students" : ""}.`);
+  if (p.medium === "Mother tongue") notes.push("Your mother-tongue fluency is a career asset in regional content, customer support, teaching and government jobs. Add 15 minutes of spoken English practice a day and you'll have both.");
+  if (p.edu === "Finished UG" && p.now === "Looking for a job") notes.push("Look at apprenticeships under the government's NATS scheme: paid on-the-job training for graduates, with a certificate employers recognise.");
+  if (p.town === "Village") notes.push("Growing up in a village gives you something city kids don't have: you understand rural India. Agri, rural banking, health and NGO jobs need exactly that.");
+  return notes;
+}
+
+/* ---------------- screen 3 ---------------- */
+function bar(label, sub, v, top) {
+  return `<div class="barrow ${top ? "top" : ""}"><div class="nm">${esc(label)}${sub ? `<span>${esc(sub)}</span>` : ""}</div><div class="track"><i style="width:${v}%"></i></div><div class="v">${v}</div></div>`;
+}
+// The answers that added the most to a dimension: shown as evidence in the report.
+function evidence(d) {
+  return QUESTIONS.map((q, qi) => {
+    const o = state.answers[qi] != null ? q.o[state.answers[qi]] : null;
+    return { v: o ? (o.s[d] || 0) : 0, t: o ? o.t : "" };
+  }).filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 1).map(x => x.t)[0];
+}
+function renderResult() {
+  const p = state.profile, r = score(state.answers), name = p.name || "You";
+  const st = STYLE_INFO[r.styles[0]], st2 = STYLE_INFO[r.styles[1]];
+  const [i1, i2, i3] = r.interests, [t1, t2] = r.traits, [v1, v2] = r.values;
+
+  // Jobs: top interest (4), second interest (2), style (2), minus work they disliked.
+  const famKey = label => Object.keys(FAMILIES).find(k => FAMILIES[k] === label);
+  const done = (p.done || []).map(famKey), disliked = (p.disliked || []).map(famKey);
+  const seen = new Set();
+  const pick = (list, why, n) => list.filter(([t, f]) => !disliked.includes(f) && !seen.has(t)).slice(0, n)
+    .map(([t, f]) => { seen.add(t); return { t, f, why }; });
+  const jobs = [
+    ...pick(CAREERS[i1], `uses your ${INTEREST_INFO[i1].name} side`, 4),
+    ...pick(CAREERS[i2], `uses your ${INTEREST_INFO[i2].name} side`, 2),
+    ...pick(st.jobs, `suits a ${st.name}`, 2)
+  ];
+  const skipped = (p.disliked || []).join(", ");
+  const experienced = p.now === "Working" && done.length > 0;
+  const notes = backgroundNotes(p);
+  const quadOrder = ["doer", "spark", "thinker", "connector"];
+  const storyText = `${name}, you get your energy from ${TRAIT_INFO[t1].phrase} and ${TRAIT_INFO[t2].phrase}. You light up when work lets you ${INTEREST_INFO[i1].verb} and ${INTEREST_INFO[i2].verb}. People experience you as ${st.tag.toLowerCase()}. What you want most from work is ${VALUE_INFO[v1].name.toLowerCase()} and ${VALUE_INFO[v2].name.toLowerCase()}.`;
+  const plan = [...PLAN[i1], PLAN[i2][0], TRAIT_INFO[t1].care, "Follow @1lakhcareers for verified jobs that match your top interests."];
+  const report = {
+    name, email: p.email, style: st, style2: st2, story: storyText,
+    strengths: r.traits.slice(0, 3).map(t => ({ ...TRAIT_INFO[t], ev: evidence(t) })),
+    interests: r.interests.map(k => [INTEREST_INFO[k].name, r.pct[k]]),
+    traits: r.traits.map(k => [TRAIT_INFO[k].name, r.pct[k]]),
+    values: r.values.slice(0, 3).map(k => VALUE_INFO[k]),
+    jobs, notes, plan
+  };
+  const filename = `${name.replace(/[^\w ]/g, "").trim() || "My"} - Strength Map report.pdf`;
+
+  $("s-result").innerHTML = `
+  <div class="hero-res fade">
+    <div class="step">Your strength report</div>
+    <h1>${esc(name)}, you're a <span class="hl">${st.name}</span></h1>
+    <p>${st.desc}</p>
+  </div>
+  <div class="mail" id="mail-status" role="status"></div>
+
+  <section><h2>Your story in one paragraph</h2>
+    <p class="story-p">${esc(name)}, you get your energy from <b>${TRAIT_INFO[t1].phrase}</b> and <b>${TRAIT_INFO[t2].phrase}</b>.
+    You light up when work lets you <b>${INTEREST_INFO[i1].verb}</b> and <b>${INTEREST_INFO[i2].verb}</b>.
+    People experience you as ${st.tag.toLowerCase()}. What you want most from work is <b>${VALUE_INFO[v1].name.toLowerCase()}</b> and <b>${VALUE_INFO[v2].name.toLowerCase()}</b>.</p>
+  </section>
+
+  <section><h2>Your top 3 strengths and their blind spots</h2>
+    <p class="muted" style="margin-top:0">Every strength has a shadow side. Knowing it is what makes the strength useful.</p>
+    ${r.traits.slice(0, 3).map((t, k) => {
+      const T = TRAIT_INFO[t], ev = evidence(t);
+      return `<div class="srow">
+        <div class="plus"><div class="num">0${k + 1}</div><h3>${T.name}</h3><p>${T.strength}</p>
+          ${ev ? `<div class="lbl">You showed it when you chose</div><p class="ev">“${esc(ev)}”</p>` : ""}</div>
+        <div class="minus"><div class="lbl">Blind spot</div><p>${T.blind}</p>
+          <div class="lbl">How people may see you</div><p>${T.seen}</p>
+          <div class="lbl">Be careful to</div><p>${T.care}</p></div>
+      </div>`; }).join("")}
+  </section>
+
+  <section><h2>How you work with people</h2>
+    <p class="muted" style="margin-top:0">Your style is <b>${st.name}</b> (${st.tag.toLowerCase()}), with a bit of <b>${st2.name}</b>.</p>
+    <div class="quad">${quadOrder.map(k => `<div class="${k === r.styles[0] ? "me" : k === r.styles[1] ? "second" : ""}"><b>${STYLE_INFO[k].name}</b><span>${STYLE_INFO[k].tag}</span></div>`).join("")}</div>
+    <div class="axis"><span>↑ Tells and pushes</span><span>Shows feelings →</span></div>
+    <div class="style-notes"><div><b>How others may see you</b>${st.seen}</div><div><b>Be careful to</b>${st.care}</div></div>
+  </section>
+
+  <section><h2>What work excites you</h2><div class="bars">
+    ${r.interests.map((k, n) => bar(INTEREST_INFO[k].name, INTEREST_INFO[k].desc, r.pct[k], n < 3)).join("")}
+  </div></section>
+
+  <section><h2>Your personality</h2><div class="bars">
+    ${r.traits.map((k, n) => bar(TRAIT_INFO[k].name, "", r.pct[k], n < 3)).join("")}
+  </div></section>
+
+  <section><h2>What will make you happy at work</h2><div class="values">
+    ${r.values.slice(0, 3).map(k => `<div class="value"><b>${VALUE_INFO[k].name}</b><span>“${VALUE_INFO[k].line}”</span></div>`).join("")}
+  </div></section>
+
+  <section><h2>Where your strengths fit</h2>
+    <p class="muted" style="margin-top:0">Picked from your top two interests (${INTEREST_INFO[i1].name}, ${INTEREST_INFO[i2].name}) and your style (${st.name}).${skipped ? ` We left out ${esc(skipped)} because you said you didn't enjoy it.` : ""}
+    ${experienced ? " You already have work experience, so read these as directions to grow in, not entry-level jobs." : ""}</p>
+    <div class="jobs">
+    ${jobs.map(j => `<div class="job"><b>${esc(j.t)}</b><span>${esc(j.why)}</span>${done.includes(j.f) ? `<br><span class="badge">You've done this: go deeper</span>` : ""}</div>`).join("")}
+  </div></section>
+
+  ${notes.length ? `<section><h2>Because of your background</h2>${notes.map(n => `<div class="note">${n}</div>`).join("")}</section>` : ""}
+
+  <section><h2>Your next 30 days</h2><ol class="plan">
+    ${PLAN[i1].map(x => `<li>${x}</li>`).join("")}
+    <li>${PLAN[i2][0]}</li>
+    <li>${TRAIT_INFO[t1].care}</li>
+    <li>Follow @1lakhcareers for verified jobs that match your top interests.</li>
+  </ol></section>
+
+  <div class="actions">
+    <button class="btn" id="pdf" type="button">Download PDF</button>
+    <button class="btn ghost" id="copy" type="button">Copy my result</button>
+    <button class="btn ghost" id="again" type="button">Start again</button>
+    <span class="toast" id="toast" role="status"></span>
+  </div>`;
+
+  $("copy").addEventListener("click", async () => {
+    const text = `${name}'s Strength Report (1 Lakh Careers)\n` +
+      `Style: ${st.name}, with a bit of ${st2.name}\n` +
+      `Top strengths: ${r.traits.slice(0, 3).map(t => TRAIT_INFO[t].name).join(", ")}\n` +
+      `Watch out for: ${TRAIT_INFO[t1].blind}\n` +
+      `Work interests: ${[i1, i2, i3].map(k => INTEREST_INFO[k].name).join(", ")}\n` +
+      `Values: ${r.values.slice(0, 3).map(k => VALUE_INFO[k].name).join(", ")}\n` +
+      `Where my strengths fit: ${jobs.map(j => j.t).join("; ")}`;
+    try { await navigator.clipboard.writeText(text); $("toast").textContent = "Copied. Paste it anywhere."; }
+    catch (e) { $("toast").textContent = "Couldn't copy here. Take a screenshot instead."; }
+  });
+  $("again").addEventListener("click", () => { state = { screen: "start", profile: {}, answers: [], idx: 0 }; save(); show(); });
+  $("pdf").addEventListener("click", async () => {
+    try { await savePdf(makePdf(report), filename); $("toast").textContent = "PDF saved."; }
+    catch (e) { $("toast").textContent = e && e.code === "declined" ? "Download cancelled." : "Couldn't download here. Use the PDF in your email, or take a screenshot."; }
+  });
+  sendReport(report, filename);
+}
+
+/* ---------------- PDF ---------------- */
+// jsPDF's built-in font has no ₹ or curly quotes, so map them to plain characters.
+const plain = t => String(t).replace(/<[^>]+>/g, "").replace(/₹/g, "Rs ").replace(/[“”]/g, '"').replace(/[‘’]/g, "'")
+  .replace(/[–—]/g, "-").replace(/…/g, "...").replace(/[→↑]/g, "");
+function makePdf(R) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const L = 48, W = 499, RED = [226, 35, 26], INK = [20, 20, 20], GREY = [106, 103, 100];
+  let y = 0;
+  const room = h => { if (y + h > 800) { doc.addPage(); y = 56; } };
+  const text = (t, size = 10.5, color = INK, bold = false, gap = 4) => {
+    doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(size); doc.setTextColor(...color);
+    doc.splitTextToSize(plain(t), W).forEach(line => { room(size + gap); doc.text(line, L, y); y += size + gap; });
+  };
+  const head = t => { y += 14; room(40); doc.setFillColor(...RED); doc.rect(L, y - 11, 4, 14, "F");
+    doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(...INK); doc.text(plain(t).toUpperCase(), L + 12, y); y += 18; };
+  const bars = rows => rows.forEach(([n, v], k) => { room(18);
+    doc.setFont("helvetica", k < 3 ? "bold" : "normal"); doc.setFontSize(10); doc.setTextColor(...INK); doc.text(plain(n), L, y);
+    doc.setFillColor(228, 225, 221); doc.rect(L + 120, y - 8, 330, 9, "F");
+    doc.setFillColor(...(k < 3 ? RED : GREY)); if (v > 0) doc.rect(L + 120, y - 8, 330 * v / 100, 9, "F");
+    doc.text(String(v), L + 462, y); y += 17; });
+
+  doc.setFillColor(...INK); doc.rect(0, 0, 595, 118, "F");
+  doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(10);
+  doc.text("1 LAKH CAREERS · STRENGTH MAP", L, 40);
+  doc.setFontSize(26); doc.text(plain(`${R.name}, you're a ${R.style.name}`), L, 78);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(10.5); doc.text(plain(`${R.style.tag}, with a bit of ${R.style2.name}`), L, 100);
+  y = 150;
+  head("Your story"); text(R.story, 11.5);
+  head("Your top 3 strengths and their blind spots");
+  R.strengths.forEach((s, k) => {
+    y += 4; text(`${k + 1}. ${s.name}`, 12, RED, true);
+    text(s.strength);
+    if (s.ev) text(`You showed it when you chose: "${s.ev}"`, 10, GREY);
+    text(`Blind spot: ${s.blind}`); text(`People may see you as: ${s.seen}`); text(`Be careful to: ${s.care}`);
+  });
+  head("How you work with people");
+  text(`${R.style.name}: ${R.style.desc}`); text(`How others may see you: ${R.style.seen}`); text(`Be careful to: ${R.style.care}`);
+  head("What work excites you (0-100)"); bars(R.interests);
+  head("Your personality (0-100)"); bars(R.traits);
+  head("What will make you happy at work"); R.values.forEach(v => text(`${v.name}: "${v.line}"`));
+  head("Where your strengths fit"); R.jobs.forEach(j => text(`- ${j.t} (${j.why})`));
+  if (R.notes.length) { head("Because of your background"); R.notes.forEach(n => text(`- ${n}`)); }
+  head("Your next 30 days"); R.plan.forEach((x, k) => text(`${k + 1}. ${x}`));
+  y += 16; text("Original 1 Lakh Careers assessment, for self-discovery and career guidance only. Not for hiring decisions.", 8.5, GREY);
+  return doc.output("blob");
+}
+async function savePdf(blob, filename) {
+  const dl = window.claude && window.claude.use ? await window.claude.use("downloads") : null;
+  if (dl) return dl.save({ filename, data: blob });
+  const a = document.createElement("a");   // outside claude.ai (your own website)
+  a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* ---------------- email ---------------- */
+function sendReport(R, filename) {
+  const box = $("mail-status");
+  if (state.sent) { box.textContent = `Your report was sent to ${R.email}. Check your inbox (and spam).`; return; }
+  if (!CONFIG.EMAIL_ENDPOINT) { box.textContent = "Email delivery is not switched on yet. Download your PDF below."; return; }
+  box.textContent = `Sending your report to ${R.email}…`;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      await fetch(CONFIG.EMAIL_ENDPOINT, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ name: R.name, email: R.email, filename, pdf: String(reader.result).split(",")[1],
+          style: R.style.name, strengths: R.strengths.map(x => x.name).join(", "),
+          interests: R.interests.slice(0, 3).map(x => x[0]).join(", "), values: R.values.map(v => v.name).join(", "),
+          story: plain(R.story), profile: state.profile }) });
+      state.sent = true; save();
+      box.textContent = `Done. Your report is on its way to ${R.email}. Check your inbox (and spam).`;
+    } catch (e) { box.textContent = "We couldn't send the email right now. Download your PDF below."; }
+  };
+  try { reader.readAsDataURL(makePdf(R)); } catch (e) { box.textContent = "We couldn't build the email. Download your PDF below."; }
+}
+
+/* ---------------- routing ---------------- */
+function show() {
+  if (state.screen !== "quiz") clearInterval(tick);
+  ["start", "rules", "quiz", "more", "result"].forEach(k => { $("s-" + k).hidden = state.screen !== k; });
+  if (state.screen !== "quiz") $("modal").hidden = true;
+  if (state.screen === "start") { renderFields("story", "basic"); $("consent").checked = !!state.consent; }
+  if (state.screen === "rules") renderRules();
+  if (state.screen === "more") renderFields("more", "more");
+  if (state.screen === "quiz") renderQuestion();
+  if (state.screen === "result") renderResult();
+  window.scrollTo(0, 0);
+}
+function start(data) {
+  if (data && data.profile) state = data;
+  else { const saved = load(); if (saved) state = saved; }
+  show();
+}
+window.claude?.hot?.snapshot?.(() => state);
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
